@@ -24,7 +24,8 @@ import '../services/tor_bridges.dart';
 import '../services/updates.dart';
 import '../services/vpn_channel.dart';
 import '../services/warp.dart';
-import '../services/xray_config.dart';
+import '../services/xray/models.dart';
+import '../services/xray/xray_config_builder.dart';
 
 /// The app's state. Settings live in three stores (see models/settings.dart): the profile,
 /// [device] (this phone only) and secrets (the Cloudflare accounts with their tokens, UUIDs

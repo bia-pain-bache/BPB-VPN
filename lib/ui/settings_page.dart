@@ -10,7 +10,7 @@ import '../services/cloudflare_api.dart';
 import '../services/scanner_channel.dart';
 import '../services/updates.dart';
 import '../services/vpn_channel.dart';
-import '../services/xray_config.dart';
+import '../services/xray/xray_config_builder.dart';
 import '../state/app_state.dart';
 import 'cf_accounts_page.dart';
 import 'chain_proxies_page.dart';

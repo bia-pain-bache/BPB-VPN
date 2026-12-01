@@ -4,7 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../models/settings.dart';
 import '../services/chain_proxy.dart';
 import '../services/my_ip.dart';
-import '../services/xray_config.dart';
+import '../services/xray/models.dart';
 import '../state/app_state.dart';
 import 'chip_menu.dart';
 import 'theme.dart';

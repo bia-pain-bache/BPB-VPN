@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/scanner_channel.dart';
-import '../services/xray_config.dart';
+import '../services/xray/xray_config_builder.dart';
 import '../state/app_state.dart';
 import 'prefs.dart';
 import 'theme.dart';

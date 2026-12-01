@@ -3,11 +3,11 @@ import 'dart:io';
 
 import 'package:bpb/models/settings.dart';
 import 'package:bpb/services/chain_proxy.dart';
-import 'package:bpb/services/domain_fronting.dart';
 import 'package:bpb/services/mitm_ca.dart';
 import 'package:bpb/services/proxy_uri.dart';
 import 'package:bpb/services/warp.dart';
-import 'package:bpb/services/xray_config.dart';
+import 'package:bpb/services/xray/models.dart';
+import 'package:bpb/services/xray/xray_config_builder.dart';
 import 'package:bpb/ui/noises_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -912,14 +912,12 @@ void main() {
       'connection': {'serverlessMode': 'domainFronting'},
     };
 
-    test("adds the app's routing, DNS, inbounds, log and stats to domain fronting config", () async {
+    test("adds the app's routing, DNS, inbounds, log and stats to the fronting config", () async {
       final b = await builder(
         everything,
         fronting,
       ).build(ConnectionMode.serverless);
       final c = b.config;
-      final original = jsonDecode(domainFronting) as Map<String, dynamic>;
-      expect(c['__Credits__'], original['__Credits__']);
       final rules = (c['routing']['rules'] as List).cast<Map>();
       expect(rules.first, {'port': 53, 'outboundTag': 'dns-out'});
       expect(
@@ -961,7 +959,14 @@ void main() {
           .map((o) => o['tag'])
           .toList();
       expect(outboundTags, [
-        ...((original['outbounds'] as List).cast<Map>().map((o) => o['tag'])),
+        'block',
+        'direct',
+        'redirect-out-h11',
+        'redirect-out-h211',
+        'tls-repack-dns',
+        'tls-repack-google',
+        'tls-repack-fastly',
+        'tls-repack-meta',
         'dns-out',
       ]);
       expect(
@@ -989,16 +994,19 @@ void main() {
         'tls-decrypt-h11',
         'tls-decrypt-h211',
       ]);
-      final mixed = (original['inbounds'] as List).cast<Map>().firstWhere(
-        (i) => i['tag'] == 'mixed-in',
-      );
       expect(inbounds[0]['sniffing'], {
         'enabled': true,
         'destOverride': ['http', 'tls', 'fakedns'],
         'routeOnly': true,
       });
-      expect(inbounds[1]['sniffing'], mixed['sniffing']);
-      expect(inbounds[1]['streamSettings'], mixed['streamSettings']);
+      expect(inbounds[1]['sniffing'], {
+        'enabled': true,
+        'destOverride': ['fakedns', 'tls'],
+        'routeOnly': false,
+      });
+      expect(inbounds[1]['streamSettings'], {
+        'sockopt': {'tcpKeepAliveInterval': 1, 'tcpKeepAliveIdle': 11},
+      });
       expect(inbounds[1]['port'], XrayConfigBuilder.localProxyPort);
       for (final decrypt in inbounds.skip(2)) {
         final cert =
@@ -1010,7 +1018,9 @@ void main() {
           'keyFile': MitmCa.keyFile,
         });
       }
-      expect(c['policy']['levels'], original['policy']['levels']);
+      expect(c['policy']['levels'], {
+        '0': {'uplinkOnly': 0, 'downlinkOnly': 0},
+      });
       expect(c['policy']['system'], {
         'statsOutboundUplink': true,
         'statsOutboundDownlink': true,
@@ -1020,8 +1030,6 @@ void main() {
     });
 
     test("Psiphon / Tor exit: the regular config, only the exit's own connections fronted", () async {
-      final original = jsonDecode(domainFronting) as Map<String, dynamic>;
-      final domainFrontingRules = (original['routing']['rules'] as List).cast<Map>();
       for (final exit in ['psiphon']) {
         final b = await builder(
           {
@@ -1033,11 +1041,7 @@ void main() {
           },
         ).build(ConnectionMode.serverless);
         final c = b.config;
-        expect(c['__Credits__'], original['__Credits__']);
-        expect(
-          c['routing']['domainStrategy'],
-          original['routing']['domainStrategy'],
-        );
+        expect(c['routing']['domainStrategy'], 'IPOnDemand');
 
         final inbounds = (c['inbounds'] as List).cast<Map>();
         expect(inbounds.map((i) => i['tag']), [
@@ -1058,7 +1062,29 @@ void main() {
           'destOverride': ['fakedns', 'tls'],
           'routeOnly': false,
         });
-        expect(inbounds.skip(3), (original['inbounds'] as List).skip(1));
+        Map<String, dynamic> decryptInbound(String tag, int port, List alpn) => {
+          'port': port,
+          'tag': tag,
+          'protocol': 'tunnel',
+          'settings': {'network': 'tcp', 'port': 443, 'followRedirect': true},
+          'streamSettings': {
+            'security': 'tls',
+            'tlsSettings': {
+              'alpn': alpn,
+              'certificates': [
+                {
+                  'usage': 'issue',
+                  'certificateFile': MitmCa.certFile,
+                  'keyFile': MitmCa.keyFile,
+                },
+              ],
+            },
+          },
+        };
+        expect(inbounds.skip(3), [
+          decryptInbound('tls-decrypt-h11', 11666, ['http/1.1']),
+          decryptInbound('tls-decrypt-h211', 11777, ['h2', 'http/1.1']),
+        ]);
 
         final outbounds = (c['outbounds'] as List).cast<Map>();
         expect(outbounds.first['tag'], 'exit');
@@ -1078,47 +1104,145 @@ void main() {
             'block',
           ]),
         );
-        for (final o in outbounds.where(
-          (o) => (o['tag'] as String).startsWith('tls-repack-'),
-        )) {
-          expect(
-            o,
-            (original['outbounds'] as List).firstWhere(
-              (v) => v['tag'] == o['tag'],
+        // The repacked TLS: another SNI, the certificate checked against the real server's.
+        Map<String, dynamic> repack(
+          String tag,
+          String serverName,
+          String verify,
+          String alpn, {
+          String? redirect,
+        }) => {
+          'tag': tag,
+          'protocol': 'direct',
+          if (redirect != null) 'settings': {'redirect': redirect},
+          'streamSettings': {
+            'security': 'tls',
+            'tlsSettings': {
+              'serverName': serverName,
+              'verifyPeerCertByName': verify,
+              'alpn': [alpn],
+              'fingerprint': 'chrome',
+            },
+            'sockopt': {
+              'domainStrategy': 'ForceIP',
+              'happyEyeballs': {
+                'tryDelayMs': 300,
+                'prioritizeIPv6': false,
+                'interleave': 2,
+                'maxConcurrentTry': 20,
+              },
+            },
+          },
+        };
+        expect(
+          outbounds.where((o) => (o['tag'] as String).startsWith('tls-repack-')),
+          [
+            repack(
+              'tls-repack-dns',
+              'www.google.com',
+              'one.one.one.one',
+              'h2',
+              redirect: 'dns.redirect:443',
             ),
-          );
-        }
+            repack(
+              'tls-repack-google',
+              'www.google.com',
+              'fromMitM,www.google.com',
+              'fromMitM',
+            ),
+            repack(
+              'tls-repack-fastly',
+              'github.githubassets.com',
+              'fromMitM,github.githubassets.com',
+              'fromMitM',
+              redirect: 'github.githubassets.com:443',
+            ),
+            repack(
+              'tls-repack-meta',
+              'www.microsoft.com',
+              'fromMitM,www.microsoft.com',
+              'fromMitM',
+            ),
+          ],
+        );
 
         final rules = (c['routing']['rules'] as List)
             .cast<Map>()
             .map((r) => {...r}..remove('type'))
             .toList();
-        final redirects = domainFrontingRules
-            .where(
-              (r) => (r['outboundTag'] as String).startsWith('redirect-out-'),
-            )
-            .toList();
-        final decrypted = domainFrontingRules
-            .where(
-              (r) =>
-                  (r['inboundTag'] as List?)?.any(
-                    (t) => (t as String).startsWith('tls-decrypt-'),
-                  ) ??
-                  false,
-            )
-            .toList();
-        expect(redirects, hasLength(3));
-        expect(decrypted, hasLength(7));
+        const fastlyDomains = [
+          'geosite:fastly',
+          'geosite:reddit',
+          'geosite:cnn',
+          'domain:buzzfeed.com',
+        ];
+        // What the decrypting inbounds do with each fronted site.
+        final decrypted = <Map<String, dynamic>>[
+          {
+            'inboundTag': ['tls-decrypt-h11'],
+            'domain': ['domain:googlevideo.com'],
+            'outboundTag': 'tls-repack-google',
+          },
+          {
+            'inboundTag': ['tls-decrypt-h11'],
+            'outboundTag': 'block',
+          },
+          {
+            'inboundTag': ['tls-decrypt-h211'],
+            'domain': ['geosite:google'],
+            'outboundTag': 'tls-repack-google',
+          },
+          {
+            'inboundTag': ['tls-decrypt-h211'],
+            'domain': fastlyDomains,
+            'outboundTag': 'tls-repack-fastly',
+          },
+          {
+            'inboundTag': ['tls-decrypt-h211'],
+            'domain': ['geosite:meta'],
+            'outboundTag': 'tls-repack-meta',
+          },
+          {
+            'inboundTag': ['tls-decrypt-h211'],
+            'ip': ['geoip:fastly'],
+            'outboundTag': 'tls-repack-fastly',
+          },
+          {
+            'inboundTag': ['tls-decrypt-h211'],
+            'outboundTag': 'block',
+          },
+        ];
+        // What the exit's own connections to the fronted sites are sent to decrypt.
+        final redirects = <Map<String, dynamic>>[
+          {
+            'network': 'tcp',
+            'port': 443,
+            'domain': ['domain:googlevideo.com'],
+            'outboundTag': 'redirect-out-h11',
+          },
+          {
+            'network': 'tcp',
+            'port': 443,
+            'domain': ['geosite:google', 'geosite:meta', ...fastlyDomains],
+            'outboundTag': 'redirect-out-h211',
+          },
+          {
+            'network': 'tcp',
+            'port': 443,
+            'ip': ['geoip:fastly'],
+            'outboundTag': 'redirect-out-h211',
+          },
+        ];
         expect(rules, [
           {
             'inboundTag': ['$exit-in'],
             'port': 53,
             'outboundTag': 'dns-out',
           },
-          domainFrontingRules.firstWhere(
-            (r) =>
-                (r['inboundTag'] as List?)?.contains('no-filter-dns') ?? false,
-          ),
+          {
+            'inboundTag': ['no-filter-dns'],
+            'outboundTag': 'tls-repack-dns',
+          },
           ...decrypted,
           for (final r in redirects)
             {
@@ -1208,7 +1332,7 @@ void main() {
         final local = withSettingsServers.where(
           (s) => s['address'] == 'localhost',
         );
-        // FakeDNS covers domain fronting fixed host plus configured explicit bypass domains.
+        // FakeDNS covers the fixed host plus configured explicit bypass domains.
         expect(withSettingsServers.first, {
           'tag': 'fake-dns',
           'address': 'fakedns',
@@ -1247,10 +1371,9 @@ void main() {
             {'action': 'direct'},
           ],
         });
-        expect(
-          dns['hosts']['dns.redirect'],
-          original['dns']['hosts']['dns.redirect'],
-        );
+        expect(dns['hosts'], {
+          'dns.redirect': ['1.1.1.1', '1.0.0.1'],
+        });
         expect(
           servers.any(
             (s) =>

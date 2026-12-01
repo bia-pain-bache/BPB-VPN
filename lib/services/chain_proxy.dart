@@ -3,7 +3,7 @@ import 'dart:math';
 
 import '../models/settings.dart';
 import 'proxy_uri.dart';
-import 'xray_config.dart';
+import 'xray/models.dart';
 
 /// What a chain proxy's link says about it, for the UI: name, address and tags.
 class ChainInfo {
