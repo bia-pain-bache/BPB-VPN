@@ -3,32 +3,24 @@ import 'stream.dart';
 // Outbounds (https://xtls.github.io/en/config/outbound.html). Every protocol is a class that owns
 // its `settings`; the base writes the rest of the outbound object.
 
-/// Multiplexing of an outbound (MuxObject).
-class Mux {
-  const Mux({
-    this.concurrency = 8,
-    this.xudpConcurrency = 16,
-    this.xudpProxyUDP443 = 'reject',
-  });
+/// Multiplexing of VLESS and VMESS outbounds.
+class Multiplex {
+  const Multiplex({this.concurrency = 8, this.xudpConcurrency = 16});
 
   final int concurrency;
   final int xudpConcurrency;
-  final String xudpProxyUDP443;
 
   Map<String, dynamic> toJson() => {
-    'enabled': true,
     'concurrency': concurrency,
     'xudpConcurrency': xudpConcurrency,
-    'xudpProxyUDP443': xudpProxyUDP443,
   };
 }
 
 abstract class Outbound {
-  const Outbound({required this.tag, this.streamSettings, this.mux});
+  const Outbound({required this.tag, this.streamSettings});
 
   final String tag;
   final StreamSettings? streamSettings;
-  final Mux? mux;
 
   String get protocol;
 
@@ -39,7 +31,6 @@ abstract class Outbound {
     return {
       'tag': tag,
       'protocol': protocol,
-      'mux': ?mux?.toJson(),
       if (settings.isNotEmpty) 'settings': settings,
       if (stream != null && stream.isNotEmpty) 'streamSettings': stream,
     };
@@ -50,12 +41,12 @@ class Vless extends Outbound {
   const Vless({
     required super.tag,
     super.streamSettings,
-    super.mux,
     required this.address,
     required this.port,
     required this.id,
     this.encryption = 'none',
     this.flow,
+    this.multiplex,
   });
 
   final String address;
@@ -63,6 +54,7 @@ class Vless extends Outbound {
   final String? id;
   final String encryption;
   final String? flow;
+  final Multiplex? multiplex;
 
   @override
   String get protocol => 'vless';
@@ -74,6 +66,7 @@ class Vless extends Outbound {
     'id': ?id,
     'encryption': encryption,
     'flow': ?flow,
+    'multiplex': ?multiplex?.toJson(),
   };
 }
 
@@ -81,17 +74,18 @@ class Vmess extends Outbound {
   const Vmess({
     required super.tag,
     super.streamSettings,
-    super.mux,
     required this.address,
     required this.port,
     required this.id,
     this.security = 'auto',
+    this.multiplex,
   });
 
   final String address;
   final int port;
   final String? id;
   final String security;
+  final Multiplex? multiplex;
 
   @override
   String get protocol => 'vmess';
@@ -102,6 +96,7 @@ class Vmess extends Outbound {
     'port': port,
     'id': ?id,
     'security': security,
+    'multiplex': ?multiplex?.toJson(),
   };
 }
 
@@ -109,7 +104,6 @@ class Trojan extends Outbound {
   const Trojan({
     required super.tag,
     super.streamSettings,
-    super.mux,
     required this.address,
     required this.port,
     required this.password,
@@ -134,7 +128,6 @@ class Shadowsocks extends Outbound {
   const Shadowsocks({
     required super.tag,
     super.streamSettings,
-    super.mux,
     required this.address,
     required this.port,
     required this.method,
@@ -162,7 +155,6 @@ class Socks extends Outbound {
   const Socks({
     required super.tag,
     super.streamSettings,
-    super.mux,
     required this.address,
     required this.port,
     this.user,
@@ -190,7 +182,6 @@ class Http extends Outbound {
   const Http({
     required super.tag,
     super.streamSettings,
-    super.mux,
     required this.address,
     required this.port,
     this.user,

@@ -302,6 +302,11 @@ class AppState extends ChangeNotifier {
       if (c.id != chain.id) c.toJson(),
   ]);
 
+  void setChainMultiplex(ChainProxy chain, bool enabled) => write('chains', [
+    for (final c in profile.chains)
+      (c.id == chain.id ? c.copyWith(multiplex: enabled) : c).toJson(),
+  ]);
+
   /// [region]: an exitRegions code, or empty for the fastest (any region).
   void setExitRegion(String region) => write('device.exit.region', region);
 

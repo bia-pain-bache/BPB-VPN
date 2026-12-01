@@ -55,9 +55,14 @@ const chainExit = {
 };
 
 /// A profile with one chain proxy.
-Map<String, dynamic> chains(String link) => {
+Map<String, dynamic> chains(String link, {bool? multiplex}) => {
   'chains': [
-    {'id': 'a1', 'name': 'chain', 'link': link},
+    {
+      'id': 'a1',
+      'name': 'chain',
+      'link': link,
+      'multiplex': ?multiplex,
+    },
   ],
 };
 
@@ -529,6 +534,65 @@ void main() {
       dump('chain_best_$name', c);
     }
   });
+
+  test(
+    'chain multiplexing is emitted only for eligible VLESS and VMess links',
+    () async {
+      final vmess = base64.encode(
+        utf8.encode(
+          jsonEncode({
+            'add': 'v.example.org',
+            'port': '443',
+            'id': '11111111-2222-4333-8444-555555555555',
+            'net': 'ws',
+            'tls': 'tls',
+          }),
+        ),
+      );
+      const multiplexSettings = {'concurrency': 8, 'xudpConcurrency': 16};
+      final links = {
+        'vless': 'vless://id@example.org:443?security=tls&type=tcp',
+        'vmess': 'vmess://$vmess',
+        'reality': 'vless://id@example.org:443?security=reality&type=tcp',
+        'grpc': 'vless://id@example.org:443?security=tls&type=grpc',
+        'xhttp': 'vless://id@example.org:443?security=tls&type=xhttp',
+      };
+
+      for (final MapEntry(key: name, value: link) in links.entries) {
+        final config = (await builder(
+          chains(link, multiplex: true),
+          chainExit,
+        ).build(ConnectionMode.worker)).config;
+        final settings = chainOf(config)!['settings'] as Map;
+        if (name == 'vless' || name == 'vmess') {
+          expect(settings['multiplex'], multiplexSettings, reason: name);
+        } else {
+          expect(settings.containsKey('multiplex'), isFalse, reason: name);
+        }
+      }
+
+      for (final name in ['vless', 'vmess']) {
+        final config = (await builder(
+          chains(links[name]!),
+          chainExit,
+        ).build(ConnectionMode.worker)).config;
+        expect(
+          (chainOf(config)!['settings'] as Map)['multiplex'],
+          multiplexSettings,
+          reason: '$name defaults on',
+        );
+      }
+
+      final disabled = (await builder(
+        chains(links['vless']!, multiplex: false),
+        chainExit,
+      ).build(ConnectionMode.worker)).config;
+      expect(
+        (chainOf(disabled)!['settings'] as Map).containsKey('multiplex'),
+        isFalse,
+      );
+    },
+  );
 
   test('a TLS chain proxy pins its certificate and verifies it by name (pcs / vcn)', () async {
     const fp =

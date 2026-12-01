@@ -13,6 +13,8 @@ library;
 
 import 'dart:convert';
 
+import '../services/proxy_uri.dart';
+
 import '../services/masque.dart';
 import '../services/warp.dart';
 
@@ -466,17 +468,51 @@ class ChainProxy {
   final String id;
   final String name;
   final String link;
+  final bool multiplex;
 
-  const ChainProxy({required this.id, required this.name, required this.link});
+  const ChainProxy({
+    required this.id,
+    required this.name,
+    required this.link,
+    this.multiplex = false,
+  });
 
   static ChainProxy? parse(Object? v) {
     final j = _map(v);
     final id = _strOrNull(j['id']), link = _strOrNull(j['link']);
     if (id == null || link == null) return null;
-    return ChainProxy(id: id, name: _strOrNull(j['name']) ?? id, link: link);
+    final supportsMultiplex = _supportsMultiplex(link);
+    return ChainProxy(
+      id: id,
+      name: _strOrNull(j['name']) ?? id,
+      link: link,
+      multiplex: supportsMultiplex && _bool(j['multiplex'], true),
+    );
   }
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'link': link};
+  bool get supportsMultiplex => _supportsMultiplex(link);
+
+  static bool _supportsMultiplex(String link) {
+    try {
+      return ProxyUri.parse(link).supportsMultiplex;
+    } on FormatException {
+      return false;
+    }
+  }
+
+  ChainProxy copyWith({bool? multiplex}) => ChainProxy(
+    id: id,
+    name: name,
+    link: link,
+    multiplex: multiplex ?? this.multiplex,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'link': link,
+    'multiplex': multiplex,
+  };
 }
 
 class EchSettings {

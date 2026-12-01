@@ -96,7 +96,14 @@ List<ChainProxy> parseChainProxies(String text, {String? fileName}) {
     final info = ChainInfo.of(line);
     if (info == null) continue;
     final name = info.uri.remark.isNotEmpty ? info.uri.remark : info.address;
-    proxies.add(ChainProxy(id: newChainId(), name: name, link: line.trim()));
+    proxies.add(
+      ChainProxy(
+        id: newChainId(),
+        name: name,
+        link: line.trim(),
+        multiplex: info.uri.supportsMultiplex,
+      ),
+    );
   }
   if (proxies.isEmpty) {
     throw const FormatException(
