@@ -489,7 +489,7 @@ class UdpHop extends UdpMask {
 /// Happy eyeballs (RFC 8305) dialing of a sockopt.
 class HappyEyeballs {
   const HappyEyeballs({
-    required this.prioritizeIPv6,
+    this.prioritizeIPv6 = false,
     this.tryDelayMs = 250,
     this.interleave = 2,
     this.maxConcurrentTry = 4,

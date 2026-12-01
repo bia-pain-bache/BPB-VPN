@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:bpb/services/xray/util.dart';
+
 import '../../../models/settings.dart' show ExitNode;
 import '../../proxy_uri.dart';
 import '../context.dart';
@@ -37,6 +39,8 @@ outbound.Outbound? _chainOutbound(XrayContext ctx) {
 
   final type = p['type'] ?? 'raw';
   final securityName = p['security'];
+  final isDomainAddr = isDomain(p.server);
+  final isUdp = p.protocol == 'wireguard' || p.protocol == 'hysteria2';
   final streamSettings = StreamSettings(
     network: _network(type, p),
     security: switch (securityName) {
@@ -57,11 +61,15 @@ outbound.Outbound? _chainOutbound(XrayContext ctx) {
       ),
       _ => OtherSecurity(securityName),
     },
-    sockopt: const Sockopt(domainStrategy: 'UseIP', dialerProxy: _dialer),
+    sockopt: Sockopt(
+      domainStrategy: isDomainAddr ? 'UseIP' : null,
+      happyEyeballs: isDomainAddr && !isUdp ? HappyEyeballs() : null,
+      dialerProxy: _dialer,
+    ),
   );
-  final mux = securityName == 'reality' || type == 'grpc' || type == 'xhttp'
-      ? null
-      : const outbound.Mux();
+  // final mux = securityName == 'reality' || type == 'grpc' || type == 'xhttp'
+  //     ? null
+  //     : const outbound.Mux();
 
   return switch (p.protocol) {
     'socks' => outbound.Socks(
@@ -71,7 +79,7 @@ outbound.Outbound? _chainOutbound(XrayContext ctx) {
       user: p['user'],
       pass: p['pass'],
       streamSettings: streamSettings,
-      mux: mux,
+      // mux: mux,
     ),
     'http' => outbound.Http(
       tag: _tag,
@@ -80,7 +88,7 @@ outbound.Outbound? _chainOutbound(XrayContext ctx) {
       user: p['user'],
       pass: p['pass'],
       streamSettings: streamSettings,
-      mux: mux,
+      // mux: mux,
     ),
     'shadowsocks' => outbound.Shadowsocks(
       tag: _tag,
@@ -89,7 +97,7 @@ outbound.Outbound? _chainOutbound(XrayContext ctx) {
       method: p['method'],
       password: p['password'],
       streamSettings: streamSettings,
-      mux: mux,
+      // mux: mux,
     ),
     'vless' => outbound.Vless(
       tag: _tag,
@@ -99,7 +107,7 @@ outbound.Outbound? _chainOutbound(XrayContext ctx) {
       encryption: p['encryption'] ?? 'none',
       flow: p['flow'],
       streamSettings: streamSettings,
-      mux: mux,
+      // mux: mux,
     ),
     'vmess' => outbound.Vmess(
       tag: _tag,
@@ -107,7 +115,7 @@ outbound.Outbound? _chainOutbound(XrayContext ctx) {
       port: p.port,
       id: p['uuid'],
       streamSettings: streamSettings,
-      mux: mux,
+      // mux: mux,
     ),
     'trojan' => outbound.Trojan(
       tag: _tag,
@@ -115,7 +123,7 @@ outbound.Outbound? _chainOutbound(XrayContext ctx) {
       port: p.port,
       password: p['password'],
       streamSettings: streamSettings,
-      mux: mux,
+      // mux: mux,
     ),
     _ => throw StateError('Unsupported chain proxy protocol: ${p.protocol}'),
   };
