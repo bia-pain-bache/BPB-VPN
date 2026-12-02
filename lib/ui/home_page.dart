@@ -260,7 +260,7 @@ class _TrafficCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 6,
+          spacing: 4,
           children: [
             Row(
               spacing: 6,
@@ -268,7 +268,8 @@ class _TrafficCard extends StatelessWidget {
                 Icon(icon, size: 18, weight: 600, color: muted),
                 Text(
                   '${formatBytes(rate)}/s',
-                  style: theme.textTheme.titleMedium?.copyWith(
+                  style: TextStyle(
+                    fontSize: 20,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -401,7 +402,6 @@ class _UsageCard extends StatelessWidget {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final usage = state.usage;
-    final style = theme.textTheme.bodyMedium;
     return _InfoCard(
       icon: Symbols.data_usage_rounded,
       title: 'Requests · last 24h',
@@ -413,10 +413,10 @@ class _UsageCard extends StatelessWidget {
             'This worker',
             Text(
               formatCount(usage.worker),
-              style: style?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleMedium,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 4),
           _AccountUsage(total: usage.total, limit: _limit),
         ] else if (state.usageError == null)
           Text(
@@ -460,7 +460,7 @@ class _AccountUsage extends StatelessWidget {
                 TextSpan(text: '${(ratio * 100).toStringAsFixed(1)}% · '),
                 TextSpan(
                   text: formatCount(total),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: theme.textTheme.titleMedium,
                 ),
               ],
             ),

@@ -1,20 +1,31 @@
 # 💡 Bug fixes and improvements
 
-- Revised SSH connection failures.
-- Improved SSH error handling.
-- Improved SSH security by host key pinning and verification.
-- Handling SSH host key changes.
-- Added SSH key validatoin.
-- Updated Tor to 4.9.17
-- Updated Psiphon tunnel core to v2.0.43
-- Updated UI.
-- Refined My IP, Added ISP to connection metrics.
-- Enabled My IP while not connected (local ISP).
-- Changed LAN IP to **Share proxy** on homepage.
-- Scanner now fetches assets from core instead of bundling IP CIDRs.
-- The app not reports any failures and prevent user to connect VLESS if the worker scripts' update fails.
-- Fixed **Domain Fronting + Psiphon** bug; much faster connection now.
+- Made Chain Proxy MUX optional: Xray-core has removed global MUX and now only VLESS and VMess support it on TCP, WS and HTTPUpgrade transport. #20
+- Updated domain fronting configs and Psiphon combination.
+- Updated worker script to reduce races, errors etc. This worker update is optional but recommended.
+- Some other bug fixes and improvements.
 
-**Full Changelog**: https://github.com/bia-pain-bache/BPB-VPN/compare/v1.3.0...v1.3.2
+**Full Changelog**: https://github.com/bia-pain-bache/BPB-VPN/compare/v1.3.2...v1.3.3
 
-![GitHub Downloads (all assets, specific tag)](https://img.shields.io/github/downloads/bia-pain-bache/BPB-VPN/v1.3.2/total)
+<table>
+  <thead>
+    <tr><th>OS</th><th>Download</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td rowspan="4">Android</td>
+      <td><a href="https://github.com/bia-pain-bache/BPB-VPN/releases/download/v1.3.3/bpb-1.3.3-universal.apk"><img alt="APK Universal" src="https://img.shields.io/badge/APK-Universal-green?logo=android"></a></td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/bia-pain-bache/BPB-VPN/releases/download/v1.3.3/bpb-1.3.3-arm64-v8a.apk"><img alt="APK ARM64" src="https://img.shields.io/badge/APK-arm64--v8a-green?logo=android"></a></td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/bia-pain-bache/BPB-VPN/releases/download/v1.3.3/bpb-1.3.3-armeabi-v7a.apk"><img alt="APK ARMv7" src="https://img.shields.io/badge/APK-armeabi--v7a-green?logo=android"></a></td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/bia-pain-bache/BPB-VPN/releases/download/v1.3.3/bpb-1.3.3-x86_64.apk"><img alt="APK x86_64" src="https://img.shields.io/badge/APK-x86__64-green?logo=android"></a></td>
+    </tr>
+  </tbody>
+</table>
+
+![GitHub Downloads (all assets, specific tag)](https://img.shields.io/github/downloads/bia-pain-bache/BPB-VPN/v1.3.3/total)

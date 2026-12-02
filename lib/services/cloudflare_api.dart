@@ -30,7 +30,7 @@ class CloudflareApi {
 
   /// The bundled worker's version, bumped with every change to worker/worker.js; deployments
   /// older than [minWorkerVersion] are redeployed automatically, the rest offer an update.
-  static const workerVersion = 3;
+  static const workerVersion = 4;
   static const minWorkerVersion = 3;
 
   /// The worker's only binding (plain text): base64 of a JSON object, see [encodeEnv].

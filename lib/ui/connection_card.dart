@@ -114,7 +114,7 @@ class ConnectionCard extends StatelessWidget {
                         selected: exit,
                         label: (n) => switch (n) {
                           ExitNode.worker => 'Default',
-                          ExitNode.chain => 'Chain proxy',
+                          ExitNode.chain => 'Chain',
                           ExitNode.psiphon => 'Psiphon',
                           ExitNode.tor => 'Tor',
                         },

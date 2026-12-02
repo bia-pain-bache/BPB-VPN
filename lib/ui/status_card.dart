@@ -125,13 +125,13 @@ class _StatusCardState extends State<StatusCard> {
                               const SizedBox(height: 4),
                               Row(
                                 mainAxisSize: MainAxisSize.min,
+                                spacing: 4,
                                 children: [
                                   Icon(
                                     Symbols.timer_rounded,
                                     size: 18,
                                     color: muted,
                                   ),
-                                  const SizedBox(width: 5),
                                   Text(
                                     formatDuration(
                                       DateTime.now().difference(
