@@ -260,7 +260,9 @@ void main() {
       .firstOrNull;
 
   test('config has tun inbound, vless outbounds and UDP block', () async {
-    final c = (await builder({}).build(ConnectionMode.worker)).config;
+    final build = await builder({}).build(ConnectionMode.worker);
+    final c = build.config;
+    expect(build.probeOutboundTag, 'routing');
     expect((c['inbounds'] as List).first['protocol'], 'tun');
     final proxy = (c['outbounds'] as List).first as Map;
     expect(proxy['tag'], 'proxy-1');
@@ -977,6 +979,7 @@ void main() {
         fronting,
       ).build(ConnectionMode.serverless);
       final c = b.config;
+      expect(b.probeOutboundTag, 'direct');
       final rules = (c['routing']['rules'] as List).cast<Map>();
       expect(rules.first, {'port': 53, 'outboundTag': 'dns-out'});
       expect(
@@ -1098,6 +1101,7 @@ void main() {
           },
         ).build(ConnectionMode.serverless);
         final c = b.config;
+        expect(b.probeOutboundTag, 'exit');
         expect(c['routing']['domainStrategy'], 'IPIfNonMatch');
 
         final inbounds = (c['inbounds'] as List).cast<Map>();

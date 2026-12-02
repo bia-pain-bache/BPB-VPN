@@ -94,7 +94,10 @@ enum ServerlessMode {
 
 class XrayBuild {
   final Map<String, dynamic> config;
-  const XrayBuild(this.config);
+
+  /// `routing` leaves probe dials to Xray so balancers and route rules still apply.
+  final String probeOutboundTag;
+  const XrayBuild(this.config, {this.probeOutboundTag = 'routing'});
 }
 
 typedef HostResolver = Future<List<String>> Function(

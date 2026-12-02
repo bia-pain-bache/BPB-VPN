@@ -419,5 +419,6 @@ Future<XrayBuild> buildDomainFronting(XrayContext ctx) async {
     routing: Routing(domainStrategy: 'IPIfNonMatch', rules: rules),
     policy: const Policy(levels: {0: Level(handshake: 8)}),
   );
-  return XrayBuild(config.toJson());
+  final probeOutbound = exit ? 'exit' : 'direct';
+  return XrayBuild(config.toJson(), probeOutboundTag: probeOutbound);
 }

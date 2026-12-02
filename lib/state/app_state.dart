@@ -699,8 +699,12 @@ class AppState extends ChangeNotifier {
               ].where((name) => hasInbound('$name-in')).firstOrNull;
     // The Psiphon / Tor types are already named after their exit.
     final exitInRemark = exit != null && exitType == null;
+    final config = {
+      ...build.config,
+      'bpbProbeOutboundTag': build.probeOutboundTag,
+    };
     await VpnChannel.start(
-      config: build.config,
+      config: config,
       // Shown after the app name in the notification header: "BPB · Fragment · Psiphon".
       remark: [
         mode.label,

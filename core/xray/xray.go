@@ -29,6 +29,7 @@ import (
 	applog "github.com/xtls/xray-core/app/log"
 	commlog "github.com/xtls/xray-core/common/log"
 	xnet "github.com/xtls/xray-core/common/net"
+	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/features/stats"
 	"github.com/xtls/xray-core/infra/conf/serial"
@@ -207,11 +208,45 @@ func SetBrowserDialer(address string) {
 
 // Controller runs one Xray instance at a time.
 type Controller struct {
-	mu        sync.Mutex
-	instance  *core.Instance
-	stats     stats.Manager
-	sshConfig string
-	sshServer *sshproxy.Server
+	mu               sync.Mutex
+	instance         *core.Instance
+	stats            stats.Manager
+	sshConfig        string
+	sshServer        *sshproxy.Server
+	probeOutboundTag string
+}
+
+const probeOutboundTagConfigKey = "bpbProbeOutboundTag"
+
+func stripProbeOutboundTag(config string) (string, string, error) {
+	var rawConfig map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(config), &rawConfig); err != nil {
+		return "", "", err
+	}
+	if rawConfig == nil {
+		return "", "", errors.New("config must be a JSON object")
+	}
+	rawTag, ok := rawConfig[probeOutboundTagConfigKey]
+	if !ok {
+		return config, "", nil
+	}
+	var tag string
+	if err := json.Unmarshal(rawTag, &tag); err != nil {
+		return "", "", fmt.Errorf("parse %s: %w", probeOutboundTagConfigKey, err)
+	}
+	delete(rawConfig, probeOutboundTagConfigKey)
+	cleanConfig, err := json.Marshal(rawConfig)
+	if err != nil {
+		return "", "", fmt.Errorf("encode Xray config: %w", err)
+	}
+	return string(cleanConfig), tag, nil
+}
+
+func forceProbeOutbound(ctx context.Context, tag string) context.Context {
+	if tag != "" && tag != "routing" {
+		return session.SetForcedOutboundTagToContext(ctx, tag)
+	}
+	return ctx
 }
 
 var coreReservation struct {
@@ -287,6 +322,10 @@ func (c *Controller) Start(config string, tunFd int32) error {
 	if c.instance != nil {
 		return nil
 	}
+	config, probeOutboundTag, err := stripProbeOutboundTag(config)
+	if err != nil {
+		return fmt.Errorf("config error: %w", err)
+	}
 	if err := reserveCore("VPN"); err != nil {
 		return err
 	}
@@ -321,6 +360,7 @@ func (c *Controller) Start(config string, tunFd int32) error {
 	}
 	c.instance = instance
 	c.sshServer = sshServer
+	c.probeOutboundTag = probeOutboundTag
 	c.stats, _ = instance.GetFeature(stats.ManagerType()).(stats.Manager)
 	started = true
 	return nil
@@ -338,6 +378,7 @@ func (c *Controller) Stop() error {
 		err = c.instance.Close()
 	}
 	c.instance, c.stats = nil, nil
+	c.probeOutboundTag = ""
 	if c.sshServer != nil {
 		c.sshServer.Stop()
 		c.sshServer = nil
@@ -383,6 +424,7 @@ func (c *Controller) OutboundTraffic() string {
 func (c *Controller) MeasureDelay(url string) (int64, error) {
 	c.mu.Lock()
 	instance := c.instance
+	outboundTag := c.probeOutboundTag
 	c.mu.Unlock()
 	if instance == nil {
 		return -1, errors.New("not running")
@@ -397,7 +439,7 @@ func (c *Controller) MeasureDelay(url string) (int64, error) {
 			if err != nil {
 				return nil, err
 			}
-			return core.Dial(ctx, instance, dest)
+			return core.Dial(forceProbeOutbound(ctx, outboundTag), instance, dest)
 		},
 	}
 	defer transport.CloseIdleConnections()
@@ -439,6 +481,7 @@ func (c *Controller) MeasureDelay(url string) (int64, error) {
 func (c *Controller) GetMyIp(url string) (*MyIp, error) {
 	c.mu.Lock()
 	instance := c.instance
+	outboundTag := c.probeOutboundTag
 	c.mu.Unlock()
 	if instance == nil {
 		return nil, errors.New("not running")
@@ -454,7 +497,7 @@ func (c *Controller) GetMyIp(url string) (*MyIp, error) {
 			if err != nil {
 				return nil, err
 			}
-			return core.Dial(ctx, instance, dest)
+			return core.Dial(forceProbeOutbound(ctx, outboundTag), instance, dest)
 		},
 	}
 	defer transport.CloseIdleConnections()
