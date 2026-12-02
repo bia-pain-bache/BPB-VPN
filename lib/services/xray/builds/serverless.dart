@@ -112,7 +112,8 @@ const _h11Port = 11666;
 const _h211Port = 11777;
 
 const _fakeDnsHost = 'github.githubassets.com';
-const _noFilterDns = 'no-filter-dns';
+const _cfH2c = 'cf-dns';
+const _googleH2c = 'google-dns';
 const _mitm = 'fromMitM';
 
 const _googlevideo = 'domain:googlevideo.com';
@@ -202,12 +203,14 @@ Future<XrayBuild> buildDomainFronting(XrayContext ctx) async {
   ];
 
   final dnsDomains = ['full:$_fakeDnsHost', ...bypassDomain];
+  final hasFakeDns = ctx.general.enableFakeDns;
 
   // The VPN device, then (with an exit) the app's local proxy; the fronting config's own mixed
   // inbound is the app's local proxy, or with an exit the exit process's inbound.
+  final destOverride = ['http', 'tls', 'quic', if (hasFakeDns) 'fakedns'];
   final local = localInbounds(
     ctx,
-    const inbound.Sniffing(destOverride: ['http', 'tls', 'fakedns']),
+    inbound.Sniffing(destOverride: destOverride),
   );
   final tun = local.length > 1 ? local.first : null;
   final inbounds = <inbound.Inbound>[
@@ -215,23 +218,17 @@ Future<XrayBuild> buildDomainFronting(XrayContext ctx) async {
     inbound.Mixed(
       tag: exit ? ctx.exitInbound : 'mixed-in',
       port: exit ? exitUpstreamPort : localProxyPort,
-      ip: '127.0.0.1',
       omitDefaultAuth: true,
-      sniffing: const inbound.Sniffing(
-        destOverride: ['fakedns', 'tls'],
-        routeOnly: false,
-      ),
-      streamSettings: const StreamSettings(
-        sockopt: Sockopt(tcpKeepAliveInterval: 1, tcpKeepAliveIdle: 11),
-      ),
+      sniffing: inbound.Sniffing(destOverride: destOverride, routeOnly: true),
     ),
-    inbound.Tunnel(
-      tag: _h11Tag,
-      port: _h11Port,
-      rewritePort: 443,
-      alpn: ['http/1.1'],
-      certificates: _certificates,
-    ),
+    if (!exit)
+      inbound.Tunnel(
+        tag: _h11Tag,
+        port: _h11Port,
+        rewritePort: 443,
+        alpn: ['http/1.1'],
+        certificates: _certificates,
+      ),
     inbound.Tunnel(
       tag: _h211Tag,
       port: _h211Port,
@@ -243,6 +240,7 @@ Future<XrayBuild> buildDomainFronting(XrayContext ctx) async {
   if (exit) inbounds.insert(1, local.last);
 
   final outbounds = <outbound.Outbound>[
+    const outbound.Blackhole(tag: 'block', block: true),
     if (exit) ...[
       outbound.Socks(tag: 'exit', address: '127.0.0.1', port: exitPort),
       outbound.Dns(
@@ -259,33 +257,41 @@ Future<XrayBuild> buildDomainFronting(XrayContext ctx) async {
         ],
       ),
     ],
-    const outbound.Blackhole(tag: 'block', block: true),
     _direct('direct', streamSettings: const StreamSettings(sockopt: _sockopt)),
-    _direct('redirect-out-h11', redirect: '127.0.0.1:$_h11Port'),
+    if (!exit) _direct('redirect-out-h11', redirect: '127.0.0.1:$_h11Port'),
     _direct('redirect-out-h211', redirect: '127.0.0.1:$_h211Port'),
     _repack(
-      'tls-repack-dns',
+      'tls-repack-cf-dns',
       serverName: 'www.google.com',
-      redirect: 'dns.redirect:443',
+      redirect: 'dns.redirect.cf:443',
       verifyName: 'one.one.one.one',
       alpn: 'h2',
     ),
     _repack(
-      'tls-repack-google',
+      'tls-repack-google-dns',
       serverName: 'www.google.com',
-      verifyName: 'fromMitM,www.google.com',
+      redirect: 'dns.redirect.google:443',
+      verifyName: 'dns.google',
+      alpn: 'h2',
     ),
+    if (!exit)
+      _repack(
+        'tls-repack-google',
+        serverName: 'www.google.com',
+        verifyName: 'fromMitM,www.google.com',
+      ),
     _repack(
       'tls-repack-fastly',
       serverName: _fakeDnsHost,
       verifyName: 'fromMitM,github.githubassets.com',
       redirect: 'github.githubassets.com:443',
     ),
-    _repack(
-      'tls-repack-meta',
-      serverName: 'www.microsoft.com',
-      verifyName: 'fromMitM,www.microsoft.com',
-    ),
+    if (!exit)
+      _repack(
+        'tls-repack-meta',
+        serverName: 'www.microsoft.com',
+        verifyName: 'fromMitM,www.microsoft.com',
+      ),
     outbound.Dns(
       tag: 'dns-out',
       rules: [
@@ -298,85 +304,79 @@ Future<XrayBuild> buildDomainFronting(XrayContext ctx) async {
 
   final rules = <Rule>[
     Rule(inboundTag: exitOnly, port: 53, outboundTag: 'dns-out'),
-    const Rule(inboundTag: [_noFilterDns], outboundTag: 'tls-repack-dns'),
+    const Rule(inboundTag: [_cfH2c], outboundTag: 'tls-repack-cf-dns'),
+    const Rule(inboundTag: [_googleH2c], outboundTag: 'tls-repack-google-dns'),
     if (blockDomain.isNotEmpty && !exit)
-      Rule(ruleTag: 'block-domain', domain: blockDomain, outboundTag: 'block'),
+      Rule(domain: blockDomain, outboundTag: 'block'),
+    if (!exit)
+      Rule(domain: ['geosite:private', ...totalBypass], outboundTag: 'direct'),
+    if (!exit) Rule(inboundTag: [_h11Tag], outboundTag: 'tls-repack-google'),
     if (!exit)
       Rule(
-        ruleTag: 'bypass-domain',
-        domain: ['geosite:private', ...totalBypass],
-        outboundTag: 'direct',
+        inboundTag: [_h211Tag],
+        domain: ['geosite:google'],
+        outboundTag: 'tls-repack-google',
       ),
-    const Rule(
-      inboundTag: [_h11Tag],
-      domain: [_googlevideo],
-      outboundTag: 'tls-repack-google',
-    ),
-    const Rule(inboundTag: [_h11Tag], outboundTag: 'block'),
-    const Rule(
+    Rule(
       inboundTag: [_h211Tag],
-      domain: ['geosite:google'],
-      outboundTag: 'tls-repack-google',
-    ),
-    const Rule(
-      inboundTag: [_h211Tag],
-      domain: _fastlyDomains,
+      domain: !exit ? _fastlyDomains : null,
       outboundTag: 'tls-repack-fastly',
     ),
-    const Rule(
-      inboundTag: [_h211Tag],
-      domain: ['geosite:meta'],
-      outboundTag: 'tls-repack-meta',
-    ),
-    const Rule(
-      inboundTag: [_h211Tag],
-      ip: ['geoip:fastly'],
-      outboundTag: 'tls-repack-fastly',
-    ),
-    const Rule(inboundTag: [_h211Tag], outboundTag: 'block'),
+    if (!exit)
+      Rule(
+        inboundTag: [_h211Tag],
+        domain: ['geosite:meta'],
+        outboundTag: 'tls-repack-meta',
+      ),
+    if (!exit)
+      Rule(
+        inboundTag: [_h211Tag],
+        ip: ['geoip:fastly'],
+        outboundTag: 'tls-repack-fastly',
+      ),
+    if (!exit) Rule(inboundTag: [_h211Tag], outboundTag: 'block'),
+    if (!exit)
+      Rule(
+        inboundTag: exitOnly,
+        network: 'tcp',
+        port: 443,
+        domain: [_googlevideo],
+        outboundTag: 'redirect-out-h11',
+      ),
     Rule(
       inboundTag: exitOnly,
       network: 'tcp',
       port: 443,
-      domain: [_googlevideo],
-      outboundTag: 'redirect-out-h11',
-    ),
-    Rule(
-      inboundTag: exitOnly,
-      network: 'tcp',
-      port: 443,
-      domain: ['geosite:google', 'geosite:meta', ..._fastlyDomains],
+      domain: [
+        if (!exit) 'geosite:google',
+        if (!exit) 'geosite:meta',
+        ..._fastlyDomains,
+      ],
       outboundTag: 'redirect-out-h211',
     ),
     Rule(
-      inboundTag: exitOnly,
-      network: 'tcp',
-      port: 443,
-      ip: ['geoip:fastly'],
-      outboundTag: 'redirect-out-h211',
-    ),
-    Rule(
-      ruleTag: 'block-ip',
       inboundTag: exitOnly,
       ip: [
-        '10.10.34.34/24',
-        '2001:4188:2:600:10:10:34:34/112',
+        '10.10.34.0/24',
+        '2001:4188:2:600:10:10:34:0/112',
         if (!exit) ...blockIp,
       ],
       outboundTag: 'block',
     ),
-    if (!exit)
-      Rule(
-        ruleTag: 'bypass-ip',
-        ip: ['geoip:private', ...bypassIp],
-        outboundTag: 'direct',
-      ),
+    if (!exit) Rule(ip: ['geoip:private', ...bypassIp], outboundTag: 'direct'),
     Rule(
       inboundTag: exitOnly,
-      ip: const ['0.0.0.0/0', '::/0'],
+      network: 'tcp',
+      port: 443,
+      ip: ['geoip:fastly'],
+      outboundTag: 'redirect-out-h211',
+    ),
+    Rule(
+      inboundTag: exitOnly,
+      ip: ['0.0.0.0/0', '::/0'],
       outboundTag: 'direct',
     ),
-    Rule(inboundTag: exitOnly, port: '0-65535', outboundTag: 'block'),
+    // Rule(inboundTag: exitOnly, port: '0-65535', outboundTag: 'block'),
     // With an exit, the app's regular rules take everything else, through the exit.
     if (exit)
       ...buildRoutingRules(
@@ -391,39 +391,48 @@ Future<XrayBuild> buildDomainFronting(XrayContext ctx) async {
   ];
 
   final config = Config(
-    log: const Log('warning', dnsLog: false),
+    log: const Log('warning', dnsLog: true),
     dns: dns.Dns(
       hosts: const {
-        'dns.redirect': ['1.1.1.1', '1.0.0.1'],
+        'dns.redirect.cf': [
+          '1.1.1.1',
+          '1.0.0.1',
+          '2606:4700:4700::1111',
+          '2606:4700:4700::1001',
+        ],
+        'dns.redirect.google': [
+          '8.8.8.8',
+          '8.8.4.4',
+          '2001:4860:4860::8888',
+          '2001:4860:4860::8844',
+        ],
       },
       servers: [
-        dns.Server('fakedns', tag: 'fake-dns', domains: dnsDomains),
-        const dns.Server(
-          'h2c://1.1.1.1/dns-query',
-          tag: _noFilterDns,
-          finalQuery: true,
-        ),
+        if (hasFakeDns)
+          dns.Server('fakedns', tag: 'fake-dns', domains: dnsDomains),
+        const dns.Server('h2c://1.1.1.1/dns-query', tag: _cfH2c),
+        const dns.Server('h2c://8.8.8.8/dns-query', tag: _googleH2c),
         dns.Server(
           'localhost',
           tag: 'local-dns',
           domains: dnsDomains,
-          finalQuery: true,
+          skipFallback: true,
         ),
         for (final g in geo.where((g) => !g.isBlock))
           dns.Server(
             'localhost',
             domains: [g.geosite],
             expectIPs: g.geoip != null ? [g.geoip!] : null,
-            finalQuery: true,
+            skipFallback: true,
           ),
       ],
       queryStrategy: 'UseSystem',
-      useSystemHosts: true,
+      // enableParallelQuery: true,
       serveStale: true,
     ),
     inbounds: inbounds,
     outbounds: outbounds,
-    routing: Routing(domainStrategy: 'IPOnDemand', rules: rules),
+    routing: Routing(domainStrategy: 'IPIfNonMatch', rules: rules),
     policy: const Policy(levels: {0: Level(uplinkOnly: 0, downlinkOnly: 0)}),
   );
   return XrayBuild(config.toJson());

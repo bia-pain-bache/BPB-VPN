@@ -85,11 +85,13 @@ class Mixed extends Inbound {
     super.streamSettings,
     this.account,
     this.ip,
+    this.udp = true,
     this.omitDefaultAuth = false,
   });
 
   final ({String user, String pass})? account;
   final String? ip;
+  final bool? udp;
   final bool omitDefaultAuth;
 
   @override
@@ -103,7 +105,7 @@ class Mixed extends Inbound {
       'accounts': [
         {'user': account!.user, 'pass': account!.pass},
       ],
-    'udp': true,
+    'udp': ?udp,
     'ip': ?ip,
   };
 }

@@ -20,7 +20,7 @@ List<Rule> buildRoutingRules(
   ];
 
   final outTag = isBalancer ? 'all-proxies' : 'proxy';
-
+  final inboundTag = ctx.frontedExit ? ['tun', 'mixed-in'] : null;
   // Through the connection itself: the remote DNS over VLESS / WARP (also with a Psiphon / Tor
   // exit, like BPB with a chain proxy, since the connection is up first), and Psiphon / Tor
   // reaching their servers as an exit (Serverless: with fragment).
@@ -48,7 +48,7 @@ List<Rule> buildRoutingRules(
   // BitTorrent direct, matched by Xray's sniffers (TCP and uTP, whatever destOverride is), and
   // before the UDP block so its UDP (uTP, DHT) goes direct too.
   if (routing.bypass.isOn('bittorrent')) {
-    rules.add(Rule(protocol: ['bittorrent'], outboundTag: 'direct'));
+    rules.add(Rule(protocol: ['bittorrent'], outboundTag: 'direct', inboundTag: inboundTag));
   }
 
   final blockDomains = [
@@ -70,22 +70,22 @@ List<Rule> buildRoutingRules(
     if (ctx.antiSanction)
       ...routing.sanctionBypass.domains.map((d) => 'domain:$d'),
   ];
-  rules.add(Rule(domain: bypassDomains, outboundTag: 'direct'));
+  rules.add(Rule(domain: bypassDomains, outboundTag: 'direct', inboundTag: inboundTag));
 
   final blockIps = [
-    '10.10.34.34/24',
-    '2001:4188:2:600:10:10:34:34/112',
+    '10.10.34.0/24',
+    '2001:4188:2:600:10:10:34:0/112',
     ...geo.where((g) => g.isBlock && g.geoip != null).map((g) => g.geoip!),
     ...routing.block.ips,
   ];
-  rules.add(Rule(ip: blockIps, outboundTag: 'block'));
+  rules.add(Rule(ip: blockIps, outboundTag: 'block', inboundTag: inboundTag));
 
   final bypassIps = [
     'geoip:private',
     ...geo.where((g) => !g.isBlock && g.geoip != null).map((g) => g.geoip!),
     ...routing.bypass.ips,
   ];
-  rules.add(Rule(ip: bypassIps, outboundTag: 'direct'));
+  rules.add(Rule(ip: bypassIps, outboundTag: 'direct', inboundTag: inboundTag));
 
   // The worker and Tor only carry TCP (the worker also DNS); refuse other UDP so apps fall
   // back to TCP fast. Psiphon carries UDP (over its udpgw), and the chain proxy is the exit
@@ -98,18 +98,20 @@ List<Rule> buildRoutingRules(
           ctx.exit != ExitNode.psiphon &&
           ctx.exit != ExitNode.chain);
   if (tcpOnly) {
-    rules.add(Rule(network: 'udp', outboundTag: 'block'));
+    rules.add(Rule(network: 'udp', outboundTag: 'block', inboundTag: inboundTag));
   } else if (routing.block.isOn('quic')) {
-    rules.add(Rule(port: 443, network: 'udp', outboundTag: 'block'));
+    rules.add(Rule(port: 443, network: 'udp', outboundTag: 'block', inboundTag: inboundTag));
   }
 
-  final domainStrategy = routing.domainStrategy.xray;
+  final domainStrategy = ctx.frontedExit ? 'IPIfNonMatch' : routing.domainStrategy.xray;
   final network = tcpOnly ? 'tcp' : 'tcp,udp';
   final outbound = ctx.hasExit ? 'exit' : outTag;
   final balanced = isBalancer && !ctx.hasExit;
+  // final isDomainFronting = ctx.frontedExit;
 
   rules.add(
     Rule(
+      inboundTag: inboundTag,
       ip: domainStrategy == 'AsIs' ? null : ['0.0.0.0/0', '::/0'],
       network: domainStrategy == 'AsIs' ? network : null,
       outboundTag: balanced ? null : outbound,
