@@ -4,6 +4,7 @@
 - Updated domain fronting configs and Psiphon combination.
 - Updated worker script to reduce races, errors etc. This worker update is optional but recommended.
 - Some other bug fixes and improvements.
+- Added MarkDown renderer for better release notes readability.
 
 **Full Changelog**: https://github.com/bia-pain-bache/BPB-VPN/compare/v1.3.2...v1.3.3
 

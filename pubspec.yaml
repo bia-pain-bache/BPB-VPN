@@ -11,9 +11,11 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_highlight: ^0.7.0
+  flutter_markdown_plus: ^1.0.12
   flutter_secure_storage: ^11.2.0
   http: ^1.2.2
   http_parser: ^4.1.0
+  markdown: ^7.3.1
   material_symbols_icons: 4.2960.0
   mobile_scanner: ^7.4.2
   pointycastle: ^4.0.0

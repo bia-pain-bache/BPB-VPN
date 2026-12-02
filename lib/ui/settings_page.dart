@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:markdown/markdown.dart' as md;
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../models/settings.dart';
@@ -1444,9 +1446,32 @@ class _UpdateTileState extends State<_UpdateTile> {
       builder: (context) => AlertDialog(
         title: Text('BPB ${update.version} is available'),
         content: SingleChildScrollView(
-          child: Text(
-            update.notes.isEmpty ? 'No release notes.' : update.notes,
-          ),
+          child: update.notes.isEmpty
+              ? const Text('No release notes.')
+              : MarkdownBody(
+                  data: update.notes,
+                  blockSyntaxes: [_OmitHtmlTableSyntax()],
+                  imageBuilder: (uri, title, alt) {
+                    final description = alt?.isNotEmpty == true
+                        ? alt!
+                        : 'Image';
+                    if (uri.scheme != 'https' && uri.scheme != 'http') {
+                      return Text('$description (image unavailable)');
+                    }
+                    final imageUri = uri.host == 'img.shields.io'
+                        ? uri.replace(
+                            host: 'raster.shields.io',
+                            path: uri.path.replaceFirst(RegExp(r'\.svg$'), ''),
+                          )
+                        : uri;
+                    return Image.network(
+                      imageUri.toString(),
+                      semanticLabel: description,
+                      errorBuilder: (context, error, stackTrace) =>
+                          Text('$description (image unavailable)'),
+                    );
+                  },
+                ),
         ),
         actions: [
           TextButton(
@@ -1486,6 +1511,34 @@ class _UpdateTileState extends State<_UpdateTile> {
           : null,
       onTap: _checking ? null : _check,
     );
+  }
+}
+
+class _OmitHtmlTableSyntax extends md.BlockSyntax {
+  static final _start = RegExp(r'^ {0,3}<table(?:\s|>)', caseSensitive: false);
+  static final _end = RegExp(r'</table\s*>', caseSensitive: false);
+
+  @override
+  RegExp get pattern => _start;
+
+  @override
+  bool canParse(md.BlockParser parser) {
+    if (!super.canParse(parser)) return false;
+    for (var offset = 0; ; offset++) {
+      final line = parser.peek(offset);
+      if (line == null) return false;
+      if (_end.hasMatch(line.content)) return true;
+    }
+  }
+
+  @override
+  md.Node? parse(md.BlockParser parser) {
+    while (!parser.isDone) {
+      final isLast = _end.hasMatch(parser.current.content);
+      parser.advance();
+      if (isLast) break;
+    }
+    return md.Text('');
   }
 }
 
