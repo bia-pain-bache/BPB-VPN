@@ -1,3 +1,5 @@
+import 'package:bpb/services/xray/models.dart';
+
 import '../../../models/settings.dart' show ExitNode;
 import '../context.dart';
 import '../geo_assets.dart';
@@ -9,12 +11,11 @@ List<Rule> buildRoutingRules(
   XrayContext ctx, {
   required List<GeoAsset> geo,
   required bool isBalancer,
-  required bool isServerlessPacket,
-  required bool isServerlessDns,
-  required bool isWarp,
   required String dnsOutbound,
 }) {
   final routing = ctx.profile.routing;
+  final isServerlessPacket = ctx.isSlPacket;
+  final isServerlessDns = ctx.isSlDns;
   final rules = <Rule>[
     Rule(inboundTag: ['tun', 'mixed-in'], port: 53, outboundTag: dnsOutbound),
   ];
@@ -48,7 +49,13 @@ List<Rule> buildRoutingRules(
   // BitTorrent direct, matched by Xray's sniffers (TCP and uTP, whatever destOverride is), and
   // before the UDP block so its UDP (uTP, DHT) goes direct too.
   if (routing.bypass.isOn('bittorrent')) {
-    rules.add(Rule(protocol: ['bittorrent'], outboundTag: 'direct', inboundTag: inboundTag));
+    rules.add(
+      Rule(
+        protocol: ['bittorrent'],
+        outboundTag: 'direct',
+        inboundTag: inboundTag,
+      ),
+    );
   }
 
   final blockDomains = [
@@ -70,7 +77,9 @@ List<Rule> buildRoutingRules(
     if (ctx.antiSanction)
       ...routing.sanctionBypass.domains.map((d) => 'domain:$d'),
   ];
-  rules.add(Rule(domain: bypassDomains, outboundTag: 'direct', inboundTag: inboundTag));
+  rules.add(
+    Rule(domain: bypassDomains, outboundTag: 'direct', inboundTag: inboundTag),
+  );
 
   final blockIps = [
     '10.10.34.0/24',
@@ -94,16 +103,28 @@ List<Rule> buildRoutingRules(
       ctx.exit == ExitNode.tor ||
       (!isServerlessPacket &&
           !isServerlessDns &&
-          !isWarp &&
+          ctx.mode != ConnectionMode.warp &&
+          ctx.mode != ConnectionMode.masque &&
           ctx.exit != ExitNode.psiphon &&
           ctx.exit != ExitNode.chain);
   if (tcpOnly) {
-    rules.add(Rule(network: 'udp', outboundTag: 'block', inboundTag: inboundTag));
+    rules.add(
+      Rule(network: 'udp', outboundTag: 'block', inboundTag: inboundTag),
+    );
   } else if (routing.block.isOn('quic')) {
-    rules.add(Rule(port: 443, network: 'udp', outboundTag: 'block', inboundTag: inboundTag));
+    rules.add(
+      Rule(
+        port: 443,
+        network: 'udp',
+        outboundTag: 'block',
+        inboundTag: inboundTag,
+      ),
+    );
   }
 
-  final domainStrategy = ctx.frontedExit ? 'IPIfNonMatch' : routing.domainStrategy.xray;
+  final domainStrategy = ctx.frontedExit
+      ? 'IPIfNonMatch'
+      : routing.domainStrategy.xray;
   final network = tcpOnly ? 'tcp' : 'tcp,udp';
   final outbound = ctx.hasExit ? 'exit' : outTag;
   final balanced = isBalancer && !ctx.hasExit;

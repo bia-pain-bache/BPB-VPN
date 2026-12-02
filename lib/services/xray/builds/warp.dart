@@ -88,7 +88,6 @@ Future<XrayBuild> buildWarp(XrayContext ctx, bool obfuscation) {
         ),
     ],
     isBalancer: true,
-    isWarp: true,
     outboundAddrs: endpoints.map(endpointHost).toList(),
   );
 }

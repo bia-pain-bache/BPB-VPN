@@ -48,6 +48,23 @@ class XrayContext {
   MasqueSettings get masque => profile.masque;
   ServerlessSettings get serverless => profile.serverless;
 
+  bool get isSlDns =>
+      mode == ConnectionMode.serverless &&
+      serverlessModeOf(device) == ServerlessMode.dns;
+
+  bool get isSlPacket =>
+      mode == ConnectionMode.serverless &&
+      serverlessModeOf(device) == ServerlessMode.packet;
+
+  bool get isWarp => mode == ConnectionMode.warp;
+
+  String get testSpeedInterval =>
+      '${switch (mode) {
+        ConnectionMode.warp => warp.speedTestInterval,
+        ConnectionMode.masque => masque.speedTestInterval,
+        _ => vless.speedTestInterval,
+      }}s';
+
   /// Psiphon or Tor (as an exit or as the type).
   bool get isExitProcess => exit == ExitNode.psiphon || exit == ExitNode.tor;
 
@@ -72,12 +89,10 @@ class XrayContext {
   /// Anti-sanction DNS and rules: only with WARP / MASQUE / Serverless and the Default exit node
   /// (with Psiphon, Tor or a chain proxy those sites go through the exit like everything else).
   bool get antiSanction =>
-      (mode.isWarpLike || mode == ConnectionMode.serverless) &&
+      (mode == ConnectionMode.warp ||
+          mode == ConnectionMode.masque ||
+          mode == ConnectionMode.serverless) &&
       exit == ExitNode.worker;
-
-  int get tunnelSpeedTestInterval => mode == ConnectionMode.masque
-      ? masque.speedTestInterval
-      : warp.speedTestInterval;
 
   /// [address] (an IP, "[IPv6]" or a domain, optionally with a port) when IPv6 is on or it
   /// isn't an IPv6 address.

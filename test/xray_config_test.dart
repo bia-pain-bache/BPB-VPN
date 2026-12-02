@@ -1076,7 +1076,7 @@ void main() {
         });
       }
       expect(c['policy']['levels'], {
-        '0': {'uplinkOnly': 0, 'downlinkOnly': 0},
+        '0': {'handshake': 8},
       });
       expect(c['policy']['system'], {
         'statsOutboundUplink': true,

@@ -52,7 +52,6 @@ Future<XrayBuild> buildServerlessPacket(XrayContext ctx) => assemble(
   ctx,
   outbounds: [_freedom(ctx, 'proxy', isFragment: true, isUdpNoise: true)],
   isBalancer: false,
-  isServerlessPacket: true,
   outboundAddrs: const [],
 );
 
@@ -78,7 +77,7 @@ Future<XrayBuild> buildServerlessDns(XrayContext ctx) {
               serverName: 'www.google.com',
               alpn: ['h2'],
               fingerprint: 'chrome',
-              verifyPeerCertByName: config['sni'] as String,
+              verifyPeerCertByName: config.sni,
             ),
             sockopt: Sockopt(
               domainStrategy: 'ForceIP',
@@ -96,8 +95,6 @@ Future<XrayBuild> buildServerlessDns(XrayContext ctx) {
     ctx,
     outbounds: [proxy, ...tlsWrappers],
     isBalancer: false,
-    isServerlessPacket: false,
-    isServerlessDns: true,
     outboundAddrs: const [],
   );
 }
@@ -264,14 +261,14 @@ Future<XrayBuild> buildDomainFronting(XrayContext ctx) async {
       'tls-repack-cf-dns',
       serverName: 'www.google.com',
       redirect: 'dns.redirect.cf:443',
-      verifyName: 'one.one.one.one',
+      verifyName: fakeSniServers['cloudflare']!.sni,
       alpn: 'h2',
     ),
     _repack(
       'tls-repack-google-dns',
       serverName: 'www.google.com',
       redirect: 'dns.redirect.google:443',
-      verifyName: 'dns.google',
+      verifyName: fakeSniServers['google']!.sni,
       alpn: 'h2',
     ),
     if (!exit)
@@ -383,29 +380,16 @@ Future<XrayBuild> buildDomainFronting(XrayContext ctx) async {
         ctx,
         geo: geo,
         isBalancer: false,
-        isServerlessPacket: false,
-        isServerlessDns: false,
-        isWarp: false,
         dnsOutbound: 'dns-out-exit',
       ),
   ];
 
   final config = Config(
-    log: const Log('warning', dnsLog: true),
+    log: const Log('warning', dnsLog: false),
     dns: dns.Dns(
-      hosts: const {
-        'dns.redirect.cf': [
-          '1.1.1.1',
-          '1.0.0.1',
-          '2606:4700:4700::1111',
-          '2606:4700:4700::1001',
-        ],
-        'dns.redirect.google': [
-          '8.8.8.8',
-          '8.8.4.4',
-          '2001:4860:4860::8888',
-          '2001:4860:4860::8844',
-        ],
+      hosts: {
+        'dns.redirect.cf': fakeSniServers['cloudflare']!.bootstraps,
+        'dns.redirect.google': fakeSniServers['google']!.bootstraps,
       },
       servers: [
         if (hasFakeDns)
@@ -433,7 +417,7 @@ Future<XrayBuild> buildDomainFronting(XrayContext ctx) async {
     inbounds: inbounds,
     outbounds: outbounds,
     routing: Routing(domainStrategy: 'IPIfNonMatch', rules: rules),
-    policy: const Policy(levels: {0: Level(uplinkOnly: 0, downlinkOnly: 0)}),
+    policy: const Policy(levels: {0: Level(handshake: 8)}),
   );
   return XrayBuild(config.toJson());
 }

@@ -19,13 +19,12 @@ Future<XrayBuild> assemble(
   required List<outbound.Outbound> outbounds,
   required bool isBalancer,
   String balancerFallback = 'proxy-1',
-  bool isServerlessPacket = false,
-  bool isServerlessDns = false,
-  bool isWarp = false,
   required List<String> outboundAddrs,
   String? domainToStaticIPs,
 }) async {
   final geo = geoAssetsFor(ctx);
+  final isServerlessPacket = ctx.isSlPacket;
+  final isServerlessDns = ctx.isSlDns;
   final sniffQuic = isServerlessPacket || isServerlessDns;
   final sniffFakeDns = isServerlessPacket || ctx.general.enableFakeDns;
   final sniffing = inbound.Sniffing(
@@ -43,9 +42,6 @@ Future<XrayBuild> assemble(
       ctx,
       geo: geo,
       outboundAddrs: outboundAddrs,
-      isServerlessPacket: isServerlessPacket,
-      isServerlessDns: isServerlessDns,
-      isWarp: isWarp,
       domainToStaticIPs: domainToStaticIPs,
     ),
     inbounds: [
@@ -80,9 +76,6 @@ Future<XrayBuild> assemble(
         ctx,
         geo: geo,
         isBalancer: isBalancer,
-        isServerlessPacket: isServerlessPacket,
-        isServerlessDns: isServerlessDns,
-        isWarp: isWarp,
         dnsOutbound: 'dns-out',
       ),
       balancers: isBalancer
@@ -101,8 +94,7 @@ Future<XrayBuild> assemble(
             pingConfig: PingConfig(
               destination: probeUrl,
               connectivity: connectivityUrl,
-              interval:
-                  '${isWarp ? ctx.tunnelSpeedTestInterval : ctx.vless.speedTestInterval}s',
+              interval: ctx.testSpeedInterval,
               sampling: probeSamples,
             ),
           )

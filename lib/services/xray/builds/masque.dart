@@ -100,7 +100,6 @@ Future<XrayBuild> buildMasque(XrayContext ctx, MasqueVariant variant) {
         ),
     ],
     isBalancer: true,
-    isWarp: true,
     outboundAddrs: endpoints.map(endpointHost).toList(),
   );
 }

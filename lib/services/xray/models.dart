@@ -27,12 +27,9 @@ enum ConnectionMode {
 
   bool get isWarp => this == warp;
 
-  /// WARP over WireGuard or MASQUE: a tunnel of IP packets (UDP too) to Cloudflare, with an
-  /// IP as remote DNS.
-  bool get isWarpLike => this == warp || this == masque;
-
   /// Modes whose running connection is checked before it is reported as connected.
-  bool get verifiesConnection => this == worker || isWarpLike || this == ssh;
+  bool get verifiesConnection =>
+      this == worker || this == warp || this == masque || this == ssh;
 
   /// Modes that connect through the deployed worker.
   bool get needsWorker => this == worker;

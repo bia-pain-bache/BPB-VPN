@@ -5,6 +5,7 @@ import '../../public_dns.dart' show dnsHostOf;
 import '../context.dart';
 import '../dns.dart' as dns;
 import '../geo_assets.dart';
+import '../models.dart';
 import '../util.dart';
 import 'constants.dart';
 
@@ -15,15 +16,17 @@ Future<dns.Dns> buildDns(
   XrayContext ctx, {
   required List<GeoAsset> geo,
   required List<String> outboundAddrs,
-  required bool isServerlessPacket,
-  required bool isServerlessDns,
-  required bool isWarp,
   String? domainToStaticIPs,
 }) async {
+  final isServerlessPacket = ctx.isSlPacket;
+  final isServerlessDns = ctx.isSlDns;
   final general = ctx.general;
   final ipv6 = general.enableIpv6;
   final generalRemoteDns = general.remoteDns;
-  final remoteDns = isWarp ? generalRemoteDns : 'tcp://$generalRemoteDns';
+  final remoteDns = switch (ctx.mode) {
+    ConnectionMode.warp || ConnectionMode.masque => generalRemoteDns,
+    _ => 'tcp://$generalRemoteDns',
+  };
   final localDNS = general.localDns;
   final hosts = <String, Object>{};
   final servers = <dns.Server>[];
@@ -82,9 +85,9 @@ Future<dns.Dns> buildDns(
 
     if (dnsSettings.fakeSniServers) {
       fakeSniServers.forEach((name, config) {
-        final address = config['address'];
+        final address = config.address;
         servers.add(dns.Server('h2c://$address/dns-query', tag: '$name-dns'));
-        hosts['$name.bootstraps'] = config['bootstraps']!;
+        hosts['$name.bootstraps'] = config.bootstraps;
       });
     }
   }
@@ -176,7 +179,7 @@ Future<dns.Dns> buildDns(
   return dns.Dns(
     hosts: hosts,
     servers: servers,
-    queryStrategy: isWarp && !ipv6 ? 'UseIPv4' : 'UseSystem',
+    queryStrategy: ctx.isWarp && !ipv6 ? 'UseIPv4' : 'UseSystem',
     enableParallelQuery: isServerlessPacket || isServerlessDns,
     tag: 'dns',
   );
