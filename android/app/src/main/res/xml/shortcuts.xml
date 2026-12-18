@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="toggle"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_toggle"
+        android:shortcutShortLabel="@string/shortcut_toggle"
+        android:shortcutLongLabel="@string/shortcut_toggle_long">
+        <intent
+            android:action="com.bpb.action.TOGGLE"
+            android:targetClass="com.bpb.VpnControlActivity"
+            android:targetPackage="com.bpb" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="on"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_on"
+        android:shortcutShortLabel="@string/shortcut_on"
+        android:shortcutLongLabel="@string/shortcut_on_long">
+        <intent
+            android:action="com.bpb.action.START"
+            android:targetClass="com.bpb.VpnControlActivity"
+            android:targetPackage="com.bpb" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="off"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_off"
+        android:shortcutShortLabel="@string/shortcut_off"
+        android:shortcutLongLabel="@string/shortcut_off_long">
+        <intent
+            android:action="com.bpb.action.STOP"
+            android:targetClass="com.bpb.VpnControlActivity"
+            android:targetPackage="com.bpb" />
+    </shortcut>
+</shortcuts>

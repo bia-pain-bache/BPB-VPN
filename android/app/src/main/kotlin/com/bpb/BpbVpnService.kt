@@ -16,6 +16,8 @@ import android.net.NetworkRequest
 import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import java.util.concurrent.Executors
@@ -124,6 +126,14 @@ class BpbVpnService : VpnService() {
         worker.execute { stopVpn() }
     }
 
+    /** Keeps the home screen widget in step with the connection state. */
+    private val widgetListener = CoreManager.Listener { _, _ -> BpbWidgetProvider.updateAll(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        CoreManager.addListener(widgetListener)
+    }
+
     override fun onDestroy() {
         stopRequested = true
         if (CoreManager.state != CoreManager.State.DISCONNECTED) {
@@ -133,6 +143,8 @@ class BpbVpnService : VpnService() {
         worker.shutdown()
         ticker.shutdownNow()
         verifier.shutdownNow()
+        // Queued behind the DISCONNECTED notification above, so the widget still gets it.
+        Handler(Looper.getMainLooper()).post { CoreManager.removeListener(widgetListener) }
         super.onDestroy()
     }
 

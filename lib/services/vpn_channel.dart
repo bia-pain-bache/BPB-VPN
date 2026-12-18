@@ -54,6 +54,19 @@ class VpnChannel {
         );
       });
 
+  /// Applies the app's active Material 3 colours to the Android home-screen widget.
+  static Future<void> updateWidgetTheme({
+    required int primary,
+    required int onPrimary,
+    required int primaryContainer,
+    required int onPrimaryContainer,
+  }) => _methods.invokeMethod('updateWidgetTheme', {
+    'primary': primary,
+    'onPrimary': onPrimary,
+    'primaryContainer': primaryContainer,
+    'onPrimaryContainer': onPrimaryContainer,
+  });
+
   /// Asks for VPN permission if needed; true when granted.
   /// Asks for notification permission and, when [vpn], the VPN permission.
   static Future<bool> prepare({bool vpn = true}) async =>

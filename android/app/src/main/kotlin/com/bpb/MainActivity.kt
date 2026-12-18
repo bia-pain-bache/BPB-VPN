@@ -145,6 +145,20 @@ class MainActivity : FlutterActivity() {
         when (call.method) {
             "prepare" -> prepare(result, vpn = call.argument<Boolean>("vpn") ?: true)
             "supportsAppendHttpProxy" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+            "updateWidgetTheme" -> {
+                val primary = call.argument<Int>("primary") ?: 0xFF2F6BFF.toInt()
+                val onPrimary = call.argument<Int>("onPrimary") ?: 0xFFFFFFFF.toInt()
+                val primaryContainer = call.argument<Int>("primaryContainer") ?: 0xFFDCE2FF.toInt()
+                val onPrimaryContainer = call.argument<Int>("onPrimaryContainer") ?: 0xFF001849.toInt()
+                getSharedPreferences("bpb_widget_theme", MODE_PRIVATE).edit()
+                    .putInt("primary", primary)
+                    .putInt("onPrimary", onPrimary)
+                    .putInt("primaryContainer", primaryContainer)
+                    .putInt("onPrimaryContainer", onPrimaryContainer)
+                    .apply()
+                BpbWidgetProvider.updateAll(this)
+                result.success(null)
+            }
             "start" -> {
                 val config = call.argument<String>("config")
                 if (config.isNullOrEmpty()) {
