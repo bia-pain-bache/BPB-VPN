@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:flutter/material.dart' show ThemeMode;
+import 'package:flutter/material.dart' show Brightness, ColorScheme, ThemeMode;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -510,6 +510,22 @@ class AppState extends ChangeNotifier {
         ThemeColor.values.asNameMap()[device.themeColor] ?? ThemeColor.blue;
     themeMode.value =
         ThemeMode.values.asNameMap()[device.themeMode] ?? ThemeMode.system;
+    if (!Platform.isAndroid) return;
+    final brightness = switch (themeMode.value) {
+      ThemeMode.light => Brightness.light,
+      ThemeMode.dark => Brightness.dark,
+      ThemeMode.system => WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    };
+    final scheme = ColorScheme.fromSeed(
+      seedColor: themeColor.value.seed,
+      brightness: brightness,
+    );
+    unawaited(VpnChannel.updateWidgetTheme(
+      primary: scheme.primary.toARGB32(),
+      onPrimary: scheme.onPrimary.toARGB32(),
+      primaryContainer: scheme.primaryContainer.toARGB32(),
+      onPrimaryContainer: scheme.onPrimaryContainer.toARGB32(),
+    ));
   }
 
   /// Defaults everywhere except the private parts and the configured clean IPs and endpoints.

@@ -85,6 +85,26 @@ class VpnChannel {
     if (_isWindows) await _systemProxy.restore();
   }
 
+  /// Applies the active Material 3 palette to the Android home-screen widget.
+  static Future<void> updateWidgetTheme({
+    required int primary,
+    required int onPrimary,
+    required int primaryContainer,
+    required int onPrimaryContainer,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _methods.invokeMethod<void>('updateWidgetTheme', {
+        'primary': primary,
+        'onPrimary': onPrimary,
+        'primaryContainer': primaryContainer,
+        'onPrimaryContainer': onPrimaryContainer,
+      });
+    } on PlatformException catch (error) {
+      debugPrint('Widget theme update failed: ${error.code}');
+    }
+  }
+
   /// Asks for VPN permission if needed; true when granted.
   /// Asks for notification permission and, when [vpn], the VPN permission.
   static Future<bool> prepare({bool vpn = true}) async {

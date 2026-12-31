@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_toggle">Toggle</string>
+    <string name="shortcut_toggle_long">Toggle VPN</string>
+    <string name="shortcut_on">Turn on</string>
+    <string name="shortcut_on_long">Turn VPN on</string>
+    <string name="shortcut_off">Turn off</string>
+    <string name="shortcut_off_long">Turn VPN off</string>
+</resources>

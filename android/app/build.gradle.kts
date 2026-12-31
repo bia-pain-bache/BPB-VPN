@@ -16,6 +16,10 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    if (project.findProperty("dev") == "true") {
+        sourceSets.getByName("debug").res.srcDir("src/dev/res")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
