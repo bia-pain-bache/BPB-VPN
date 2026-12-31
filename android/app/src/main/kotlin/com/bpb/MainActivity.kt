@@ -159,6 +159,11 @@ class MainActivity : FlutterActivity() {
 
     private fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "isTelevision" -> result.success(
+                packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+                    (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) ==
+                    android.content.res.Configuration.UI_MODE_TYPE_TELEVISION,
+            )
             "core.invoke" -> {
                 val payload = call.arguments as? String
                 if (payload.isNullOrBlank()) {

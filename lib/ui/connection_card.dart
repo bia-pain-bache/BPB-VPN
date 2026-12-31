@@ -12,6 +12,7 @@ import 'chip_menu.dart';
 import 'status_card.dart' show askAdmin;
 import 'country_flag.dart';
 import 'theme.dart';
+import 'tv_navigation.dart';
 
 /// The connection's settings, above the status card: its type and mode, and where traffic
 /// leaves for the internet (the connection itself, the chain proxy, or Psiphon / Tor in a
@@ -190,7 +191,7 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SizedBox(
-      height: 44,
+      height: context.findAncestorWidgetOfExactType<TvNavigation>() != null ? 64 : 44,
       child: Row(
         children: [
           Icon(icon, size: 20, color: theme.colorScheme.onSurfaceVariant),

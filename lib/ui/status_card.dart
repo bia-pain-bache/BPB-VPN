@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import 'format.dart';
 import 'country_flag.dart';
 import 'theme.dart';
+import 'tv_navigation.dart';
 
 /// Connected colour; stays green whatever theme colour is picked.
 const _green = Color(0xFF1FA463);
@@ -78,13 +79,14 @@ class _StatusCardState extends State<StatusCard> {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final television = context.findAncestorWidgetOfExactType<TvNavigation>() != null;
     final failed =
         state.status == VpnStatus.disconnected && state.error != null;
     final (title, subtitle) = switch (state.status) {
       // Psiphon / Tor say what they're doing: progress while connecting, or reconnecting.
       VpnStatus.connected => (
         'CONNECTED',
-        state.exitDetail ?? 'Tap to disconnect',
+        state.exitDetail ?? (television ? 'Press OK to disconnect' : 'Tap to disconnect'),
       ),
       VpnStatus.connecting => (
         state.connectedAt == null ? 'CONNECTING' : 'RECONNECTING',
@@ -92,7 +94,10 @@ class _StatusCardState extends State<StatusCard> {
       ),
       VpnStatus.disconnecting => ('DISCONNECTING', 'Stopping the tunnel…'),
       VpnStatus.disconnected when failed => ('Connection failed', state.error!),
-      VpnStatus.disconnected => ('DISCONNECTED', 'Tap to connect'),
+      VpnStatus.disconnected => (
+        'DISCONNECTED',
+        television ? 'Press OK to connect' : 'Tap to connect',
+      ),
     };
     final titleColor = state.isConnected
         ? _green
@@ -177,7 +182,10 @@ class _StatusCardState extends State<StatusCard> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                if (television)
+                  const Divider(height: 48)
+                else
+                  const SizedBox(height: 16),
                 _Metrics(),
               ],
             ),
@@ -301,7 +309,7 @@ class _Metrics extends StatelessWidget {
     metrics.add(lan);
 
     return Column(
-      spacing: 10,
+      spacing: context.findAncestorWidgetOfExactType<TvNavigation>() != null ? 16 : 10,
       children: [
         for (var i = 0; i < metrics.length; i++) ...[metrics[i]],
       ],
@@ -359,7 +367,7 @@ class _Metric extends StatelessWidget {
             child: DefaultTextStyle.merge(
               style: theme.textTheme.titleMedium,
               child: SizedBox(
-                height: 28,
+                height: context.findAncestorWidgetOfExactType<TvNavigation>() != null ? 36 : 28,
                 child: Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: value,
@@ -537,6 +545,9 @@ class _PowerButtonState extends State<_PowerButton> {
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
+                  // Give a TV remote an obvious starting target when the home page opens.
+                  autofocus: true,
+                  focusColor: scheme.primary.withValues(alpha: 0.18),
                   // Always tappable: while connecting (Psiphon may search for a long time) it cancels.
                   onTap: () async {
                     await state.toggle();

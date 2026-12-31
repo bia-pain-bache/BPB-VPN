@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../services/vpn_channel.dart';
 import '../models/settings.dart';
 import '../state/app_state.dart';
+import 'tv_navigation.dart';
 
 class PerAppPage extends StatefulWidget {
   const PerAppPage({super.key});
@@ -47,9 +48,8 @@ class _PerAppPageState extends State<PerAppPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: DropdownMenu<PerAppMode>(
+            child: AdaptiveDropdown<PerAppMode>(
               initialSelection: mode,
-              expandedInsets: EdgeInsets.zero,
               dropdownMenuEntries: const [
                 DropdownMenuEntry(
                   value: PerAppMode.off,

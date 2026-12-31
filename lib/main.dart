@@ -2,14 +2,17 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 
 import 'models/settings.dart';
+import 'services/vpn_channel.dart';
 import 'services/windows/tray.dart';
 import 'state/app_state.dart';
 import 'ui/home_page.dart';
 import 'ui/license_page.dart';
 import 'ui/setup_wizard.dart';
 import 'ui/theme.dart';
+import 'ui/tv_navigation.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,7 +20,7 @@ Future<void> main() async {
   final state = AppState();
   await state.init();
   await _initTray(state);
-  runApp(BpbApp(state: state));
+  runApp(BpbApp(state: state, television: await VpnChannel.isTelevision()));
 }
 
 /// Connects the Windows notification-area icon to the app state. Off Windows
@@ -73,7 +76,8 @@ Future<void> _initTray(AppState state) async {
 
 class BpbApp extends StatelessWidget {
   final AppState state;
-  const BpbApp({super.key, required this.state});
+  final bool television;
+  const BpbApp({super.key, required this.state, this.television = false});
 
   @override
   Widget build(BuildContext context) {
@@ -85,13 +89,24 @@ class BpbApp extends StatelessWidget {
         builder: (context, _) => MaterialApp(
           title: 'BPB',
           debugShowCheckedModeBanner: false,
-          // Android can draw the app into the navigation bar area (notably with
-          // gesture navigation). Keep every route's content above that inset.
+          // Preserve the same BPB theme while making D-pad focus traversal predictable
+          // across the home page, setup wizard, settings and secondary pages.
           builder: (context, child) => Theme(
             data: scaleThemeText(Theme.of(context)),
-            child: SafeArea(
-              top: false,
-              child: child ?? const SizedBox.shrink(),
+            child: Shortcuts(
+              shortcuts: const <ShortcutActivator, Intent>{
+                SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
+                SingleActivator(LogicalKeyboardKey.gameButtonA): ActivateIntent(),
+              },
+              child: FocusTraversalGroup(
+                policy: ReadingOrderTraversalPolicy(),
+                child: SafeArea(
+                  top: false,
+                  child: television && child != null
+                      ? TvNavigation(child: child)
+                      : child ?? const SizedBox.shrink(),
+                ),
+              ),
             ),
           ),
           theme: buildTheme(Brightness.light, state.themeColor.value),

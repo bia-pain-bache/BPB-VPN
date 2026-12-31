@@ -1353,21 +1353,12 @@ class _DeploymentTile extends StatelessWidget {
                 builder: (context) => SimpleDialog(
                   title: const Text('Type'),
                   children: [
-                    RadioGroup<WorkerType>(
-                      groupValue: s.deployment.type,
-                      onChanged: (v) => Navigator.of(context).pop(v),
-                      child: Column(
-                        children: [
-                          for (final d in all)
-                            RadioListTile<WorkerType>(
-                              value: d.type,
-                              title: Text(d.type.label),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                            ),
-                        ],
-                      ),
+                    ChoiceList<WorkerType>(
+                      selected: s.deployment.type,
+                      options: {
+                        for (final deployment in all)
+                          deployment.type: Text(deployment.type.label),
+                      },
                     ),
                   ],
                 ),

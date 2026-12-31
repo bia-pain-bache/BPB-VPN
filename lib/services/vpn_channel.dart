@@ -49,6 +49,8 @@ class InstalledApp {
 /// Bridge to the Android VPN service and BPB core (see MainActivity.kt).
 class VpnChannel {
   static const _methods = MethodChannel('bpb/core');
+  static Future<bool> isTelevision() async =>
+      Platform.isAndroid && (await _methods.invokeMethod<bool>('isTelevision') ?? false);
   static const _events = EventChannel('bpb/state');
   static bool get _isWindows =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;

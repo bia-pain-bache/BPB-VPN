@@ -9,6 +9,7 @@ import '../services/xray/resolver.dart';
 import '../state/app_state.dart';
 import 'chip_menu.dart';
 import 'theme.dart';
+import 'tv_navigation.dart';
 
 typedef Validator = String? Function(String value);
 typedef ListValidator = String? Function(List<String> values);
@@ -395,6 +396,48 @@ class IntPref extends StatelessWidget {
   }
 }
 
+class ChoiceList<T> extends StatelessWidget {
+  final T selected;
+  final Map<T, Widget> options;
+
+  const ChoiceList({super.key, required this.selected, required this.options});
+
+  @override
+  Widget build(BuildContext context) {
+    void choose(T? value) => Navigator.of(context).pop(value);
+    if (context.findAncestorWidgetOfExactType<TvNavigation>() != null) {
+      return Column(
+        children: [
+          for (final option in options.entries)
+            ListTile(
+              autofocus: option.key == selected,
+              selected: option.key == selected,
+              leading: Icon(option.key == selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked),
+              title: option.value,
+              onTap: () => choose(option.key),
+            ),
+        ],
+      );
+    }
+    return RadioGroup<T>(
+      groupValue: selected,
+      onChanged: choose,
+      child: Column(
+        children: [
+          for (final option in options.entries)
+            RadioListTile<T>(
+              value: option.key,
+              title: option.value,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class ChoicePref extends StatelessWidget {
   final String path;
   final String title;
@@ -443,19 +486,12 @@ class ChoicePref extends StatelessWidget {
           builder: (context) => SimpleDialog(
             title: Text(title),
             children: [
-              RadioGroup<String>(
-                groupValue: value,
-                onChanged: (v) => Navigator.of(context).pop(v),
-                child: Column(
-                  children: [
-                    for (final e in options.entries)
-                      RadioListTile<String>(
-                        value: e.key,
-                        title: _labelled(context, e.key, Text(e.value)),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16),
-                      ),
-                  ],
-                ),
+              ChoiceList<String>(
+                selected: value,
+                options: {
+                  for (final option in options.entries)
+                    option.key: _labelled(context, option.key, Text(option.value)),
+                },
               ),
             ],
           ),

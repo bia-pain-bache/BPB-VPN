@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'theme.dart';
+import 'tv_navigation.dart';
 
 /// Chip showing the selected value; tapping opens a menu with the selected item highlighted.
 class ChipMenu<T> extends StatelessWidget {
@@ -62,7 +63,12 @@ class ChipMenu<T> extends StatelessWidget {
         .max(MediaQuery.viewPaddingOf(context).bottom, 48.0)
         .toDouble();
     final selectedBadges = badges?.call(selected) ?? const <String>[];
-    return MenuAnchor(
+    final television = context.findAncestorWidgetOfExactType<TvNavigation>() != null;
+    Widget menu(_ChipAnchorState? remote) => MenuAnchor(
+      controller: remote?.controller,
+      childFocusNode: remote?.anchor,
+      onOpen: remote?.onOpen,
+      onClose: remote?.onClose,
       alignmentOffset: const Offset(0, 6),
       // The app-level SafeArea consumes the body padding, but menu overlays can
       // still span to the window edge. Reserve the nav bar inset, with a 48 dp
@@ -74,6 +80,7 @@ class ChipMenu<T> extends StatelessWidget {
       menuChildren: [
         for (final v in values)
           MenuItemButton(
+            focusNode: v == selected ? remote?.current : null,
             // The selected item gets a tinted background and bold text.
             style: v == selected
                 ? MenuItemButton.styleFrom(
@@ -87,7 +94,7 @@ class ChipMenu<T> extends StatelessWidget {
             onPressed: () => onSelected(v),
             // Same width on every row; the name takes the free space, so tags line up on the right.
             child: SizedBox(
-              width: 170,
+            width: television ? 256 : 170,
               child: Row(
                 children: [
                   if (leading?.call(v) case final flag?) ...[
@@ -138,12 +145,15 @@ class ChipMenu<T> extends StatelessWidget {
         color: scheme.surfaceContainerHighest,
         shape: const StadiumBorder(),
         child: InkWell(
+          focusNode: remote?.anchor,
           customBorder: const StadiumBorder(),
           onTap: enabled
               ? () => controller.isOpen ? controller.close() : controller.open()
               : null,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+            padding: television
+                ? const EdgeInsets.fromLTRB(18, 10, 12, 10)
+                : const EdgeInsets.fromLTRB(12, 6, 6, 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -174,5 +184,54 @@ class ChipMenu<T> extends StatelessWidget {
         ),
       ),
     );
+    return television ? _ChipAnchor(builder: menu) : menu(null);
   }
+}
+
+class _ChipAnchor extends StatefulWidget {
+  final Widget Function(_ChipAnchorState remote) builder;
+  const _ChipAnchor({required this.builder});
+
+  @override
+  State<_ChipAnchor> createState() => _ChipAnchorState();
+}
+
+class _ChipAnchorState extends State<_ChipAnchor> {
+  final controller = MenuController();
+  final anchor = FocusNode();
+  final current = FocusNode();
+  LocalHistoryEntry? _entry;
+
+  void onOpen() {
+    current.requestFocus();
+    final route = ModalRoute.of(context);
+    if (route == null || _entry != null) return;
+    _entry = LocalHistoryEntry(
+      impliesAppBarDismissal: false,
+      onRemove: () {
+        if (_entry == null) return;
+        _entry = null;
+        controller.close();
+        anchor.requestFocus();
+      },
+    );
+    route.addLocalHistoryEntry(_entry!);
+  }
+
+  void onClose() {
+    final entry = _entry;
+    _entry = null;
+    entry?.remove();
+  }
+
+  @override
+  void dispose() {
+    onClose();
+    anchor.dispose();
+    current.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(this);
 }

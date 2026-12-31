@@ -17,6 +17,7 @@ import '../services/xray/builds/constants.dart' show torControlPort;
 import '../services/vpn_channel.dart';
 import '../state/app_state.dart';
 import 'cf_accounts_page.dart';
+import 'tv_navigation.dart';
 
 const _signUpUrl = 'https://dash.cloudflare.com/sign-up';
 
@@ -345,7 +346,11 @@ class _AccountStep extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: FilledButton(onPressed: onYes, child: const Text('Yes')),
+          child: FilledButton(
+            autofocus: context.findAncestorWidgetOfExactType<TvNavigation>() != null,
+            onPressed: onYes,
+            child: const Text('Yes'),
+          ),
         ),
       ],
       children: const [
@@ -929,9 +934,8 @@ class _InstallStepState extends State<_InstallStep> {
         ),
         const SizedBox(height: 16),
         if (accounts.length > 1 && !_started) ...[
-          DropdownMenu<CfAccount>(
+          AdaptiveDropdown<CfAccount>(
             initialSelection: _account,
-            expandedInsets: EdgeInsets.zero,
             label: const Text('Cloudflare account'),
             dropdownMenuEntries: [
               for (final a in accounts)
